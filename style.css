@@ -1,0 +1,461 @@
+/* =====================================================
+   기본 리셋 및 전역
+   ===================================================== */
+*, *::before, *::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+}
+
+/* =====================================================
+   씬 스케일 래퍼 (1920 × 1080)
+   fixed + translate(-50%, -50%) → 뷰포트 중앙 고정
+   JS가 뷰포트에 맞게 scale() 값을 결정
+   ===================================================== */
+.scale-wrapper {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: 1920px;
+  height: 1080px;
+  transform: translate(-50%, -50%);
+  transform-origin: center center;
+}
+
+/* =====================================================
+   씬 컨테이너
+   overflow: hidden → 패럴랙스 이동 시 경계 밖 클리핑
+   ===================================================== */
+.scene {
+  position: relative;
+  width: 1920px;
+  height: 1080px;
+  overflow: hidden;
+}
+
+/* =====================================================
+   레이어 래퍼 (외부 div)
+   - 패럴랙스 translate3d 담당
+   - pointer-events: none → 투명 div가 클릭 차단하지 않음
+     (자식 img에 pointer-events: auto가 있으면 클릭 여전히 가능)
+   ===================================================== */
+.layer-wrapper {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+/* 패럴랙스 레이어만 will-change 적용 (GPU 합성 최적화) */
+.parallax-layer {
+  will-change: transform;
+}
+
+/* =====================================================
+   레이어 z-index (뒤 → 앞)
+   ===================================================== */
+#layer-bg       { z-index: 1; }
+#layer-person   { z-index: 2; }
+#layer-flower   { z-index: 3; }
+#layer-frog     { z-index: 4; }
+#layer-lipstick { z-index: 5; }
+#layer-earphone { z-index: 6; }
+
+/* =====================================================
+   레이어 이미지 공통 기본 스타일
+   ===================================================== */
+.layer-img {
+  position: absolute;
+  display: block;
+  user-select: none;
+  pointer-events: none;
+}
+
+/* =====================================================
+   배경 이미지 (1920 × 1080 풀 씬)
+   ===================================================== */
+#layer-bg .layer-img {
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* =====================================================
+   오브젝트 좌표 & 크기 (1920 × 1080 캔버스 기준)
+
+   ★ 좌표가 맞지 않으면 left / top 값만 수정하세요.
+     개발자 도구 Elements → Styles 패널에서 실시간 조정 가능.
+   ===================================================== */
+
+/* person ─────────────────────────────────── 좌표 조정 ↓ */
+#layer-person .layer-img {
+  left:   645px;   /* ← X 조정 */
+  top:    110px;   /* ← Y 조정 */
+  width:  1075px;
+  height: 950px;
+}
+
+/* flower ─────────────────────────────────── 좌표 조정 ↓ */
+#layer-flower .layer-img {
+  left:   1610px;  /* ← X 조정 */
+  top:    110px;   /* ← Y 조정 */
+  width:  184px;
+  height: 217px;
+}
+
+/* frog ───────────────────────────────────── 좌표 조정 ↓ */
+#layer-frog .layer-img {
+  left:   640px;   /* ← X 조정 */
+  top:    800px;   /* ← Y 조정 */
+  width:  234px;
+  height: 254px;
+}
+
+/* lipstick ───────────────────────────────── 좌표 조정 ↓ */
+#layer-lipstick .layer-img {
+  left:   1545px;  /* ← X 조정 */
+  top:    600px;   /* ← Y 조정 */
+  width:  307px;
+  height: 360px;
+}
+
+/* earphone ───────────────────────────────── 좌표 조정 ↓ */
+#layer-earphone .layer-img {
+  left:   -10px;     /* ← X 조정 */
+  top:    -20px;     /* ← Y 조정 */
+  width:  547px;   /* 456 × 1.2 */
+  height: 1140px;  /* 950 × 1.2 */
+}
+
+/* =====================================================
+   인터랙티브 이미지
+   - 크롭된 이미지이므로 사각형 = 클릭/호버 영역 (알파 히트 테스트 불필요)
+   - 외부 div가 패럴랙스 translate, 이 img가 hover scale 담당
+     → 두 transform이 다른 요소에 분리되어 transition 간섭 없음
+   [조정] scale(1.05): 호버 확대 비율
+   [조정] 200ms: 호버 전환 속도
+   ===================================================== */
+.layer-img.interactive {
+  pointer-events: auto;
+  cursor: pointer;
+  transition: transform 200ms ease-out;
+  transform-origin: center center;
+}
+
+.layer-img.interactive:hover {
+  transform: scale(1.05);
+}
+
+/* person은 호버 확대 없음 */
+#layer-person .layer-img.interactive:hover {
+  transform: scale(1.0);
+}
+
+.layer-img.interactive:active {
+  transform: scale(1.0);
+  transition-duration: 80ms;
+}
+
+/* =====================================================
+   글래스모피즘 모달 패널
+   - position: fixed → body에 직접 추가되어 뷰포트 기준 배치
+   - JS(openModal)가 동적으로 생성, left/top/z-index 지정
+   - 여러 패널이 동시에 존재 가능, mousedown 시 z-index 최상위로
+   - 드래그 가능: cursor: grab, user-select: none
+   - 크기는 아래 [data-modal] 규칙에서 모달별로 지정
+   [조정] blur(30px) → 배경 번짐 강도
+   [조정] rgba(255,255,255, 0.15) → 패널 투명도
+   ===================================================== */
+.modal-panel {
+  position: fixed; /* 뷰포트 기준, JS가 left/top/z-index 지정 */
+
+  /* 공통 크기 제약 (화면보다 커질 때 안전장치) */
+  max-width: 90vw;
+  max-height: 90vh;
+
+  background: rgba(255, 255, 255, 0.15);
+  backdrop-filter: blur(30px) saturate(180%);
+  -webkit-backdrop-filter: blur(30px) saturate(180%);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+
+  cursor: grab;
+  user-select: none;
+
+  opacity: 0;
+  transform: scale(0.95);
+  transition: opacity 250ms ease-out, transform 250ms ease-out;
+  pointer-events: none;
+}
+
+/* JS가 requestAnimationFrame 후 .active 추가 → 등장 애니메이션 */
+.modal-panel.active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.modal-panel.dragging {
+  cursor: grabbing;
+  transition: none;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.45);
+}
+
+/* =====================================================
+   모달별 개별 크기
+   [조정] 숫자만 바꾸면 해당 모달 크기가 바뀜
+   ===================================================== */
+.modal-panel[data-modal="earphone"] { width: 272px; height: 500px; } /* Spotify 플레이리스트  */
+.modal-panel[data-modal="flower"]   { width: 448px; height: 496px; } /* Pinterest 무드보드    (560×620 × 0.8) */
+.modal-panel[data-modal="frog"]     { width: 230px; height: 150px; } /* 밈/gif 팝업           */
+.modal-panel[data-modal="lipstick"] { width: 272px; height: 300px; } /* Instagram 프로필 헤더 */
+.modal-panel[data-modal="person"]   { width: 640px; height: 64vh;  } /* 포트폴리오 iframe     (800×80vh × 0.8) */
+
+/* person: iframe이 내부 스크롤 담당하므로 모달 content는 overflow 숨김 */
+.modal-panel[data-modal="person"] .modal-content {
+  overflow: hidden; /* iframe이 내부 스크롤 담당 */
+}
+
+/* =====================================================
+   트래픽 라이트 (빨간 닫기 버튼)
+   ===================================================== */
+.traffic-lights {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+  flex-shrink: 0;
+}
+
+.traffic-btn {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: none;
+  cursor: pointer;
+  outline: none;
+  flex-shrink: 0;
+  transition: filter 150ms ease;
+}
+
+.close-btn {
+  background-color: #ff5f57;
+}
+
+.close-btn:hover {
+  filter: brightness(0.78);
+}
+
+/* =====================================================
+   모달 콘텐츠 영역
+   ===================================================== */
+.modal-content {
+  flex: 1;
+  min-height: 0;            /* flex child 높이 축소 허용 */
+  display: flex;            /* ← 이게 없으면 자식의 flex:1이 동작 안 함 */
+  flex-direction: column;
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.3) transparent;
+}
+
+.modal-content::-webkit-scrollbar       { width: 4px; }
+.modal-content::-webkit-scrollbar-track { background: transparent; }
+.modal-content::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.3); border-radius: 2px; }
+
+.modal-placeholder {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0; /* flex child 오버플로 방지 */
+}
+
+/* =====================================================
+   모달 콘텐츠 공통 컨테이너
+   모든 빌더 함수가 .embed-container를 루트로 사용
+   ===================================================== */
+.embed-container {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+/* iframe 공통: 부모 flex 공간을 모두 채움 */
+.embed-container iframe {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: none;
+  border-radius: 8px;
+}
+
+/* =====================================================
+   flower: 로컬 이미지 그리드 컨테이너
+   ===================================================== */
+.flower-container {
+  overflow-y: auto;
+  gap: 0;
+}
+
+.mood-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr; /* 3열 고정 */
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.mood-grid-item {
+  width: 100%;
+  height: 120px;       /* [조정] 각 이미지 높이 */
+  object-fit: cover;
+  border-radius: 6px;
+  display: block;
+  transition: opacity 150ms ease;
+}
+
+.mood-grid-item:hover {
+  opacity: 0.85;
+}
+
+/* "Pinterest에서 더 보기" 버튼 */
+.pinterest-link-btn {
+  display: block;
+  text-align: center;
+  padding: 10px 16px;
+  margin-top: auto;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.9);
+  text-decoration: none;
+  font-size: 13px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: 0.3px;
+  transition: background 150ms ease;
+  flex-shrink: 0;
+}
+
+.pinterest-link-btn:hover {
+  background: rgba(255, 255, 255, 0.3);
+}
+
+/* =====================================================
+   frog: 밈/gif 이미지 팝업
+   ===================================================== */
+.meme-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  flex: 1;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.meme-img {
+  width: 100%;
+  max-height: 230px; /* [조정] 밈 이미지 최대 높이 */
+  object-fit: contain;
+  border-radius: 10px;
+  display: block;
+}
+
+.meme-hint {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: 0.2px;
+}
+
+/* =====================================================
+   lipstick: Instagram 프로필 헤더 UI
+   ===================================================== */
+.ig-profile-container {
+  justify-content: center;
+  align-items: center;
+}
+
+.ig-profile-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+}
+
+/* 프로필 사진 — 그라디언트 링 */
+.ig-avatar-ring {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  padding: 3px;
+  background: linear-gradient(135deg, #ffd676, #f9a241, #f0643a, #cc3a90, #7232bd);
+  flex-shrink: 0;
+}
+
+.ig-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  display: block;
+}
+
+/* 사용자명 */
+.ig-username {
+  font-size: 15px;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.95);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  letter-spacing: 0.2px;
+  margin-top: 2px;
+}
+
+/* 바이오 */
+.ig-bio {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.65);
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  line-height: 1.5;
+  text-align: center;
+  max-width: 260px;
+}
+
+/* "Instagram에서 보기" 버튼 */
+.ig-open-btn {
+  display: inline-block;
+  margin-top: 4px;
+  padding: 8px 22px;
+  background: linear-gradient(135deg, #f9a241, #f0643a, #cc3a90);
+  border-radius: 50px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  text-decoration: none;
+  letter-spacing: 0.3px;
+  box-shadow: 0 4px 16px rgba(204, 58, 144, 0.4);
+  transition: opacity 150ms ease, transform 150ms ease;
+}
+
+.ig-open-btn:hover {
+  opacity: 0.88;
+  transform: translateY(-1px);
+}

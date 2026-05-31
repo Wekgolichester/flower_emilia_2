@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Interactive Parallax</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!--
+    씬 스케일 래퍼
+    - fixed + translate(-50%, -50%)로 뷰포트 중앙 고정
+    - JS에서 뷰포트 크기에 맞게 scale() 적용
+  -->
+  <div class="scale-wrapper" id="scaleWrapper">
+
+    <!--
+      씬 컨테이너 (1688×950)
+      - overflow: hidden → 패럴랙스 이동 시 경계 밖 영역 클리핑
+    -->
+    <div class="scene" id="scene">
+
+      <!-- 레이어 1: 배경 ─ 정적, 패럴랙스 없음 -->
+      <div class="layer-wrapper" id="layer-bg">
+        <img src="images/bg.png" class="layer-img" alt="배경" draggable="false">
+      </div>
+
+      <!--
+        레이어 2~6: 패럴랙스 레이어
+        구조: 외부 .layer-wrapper → 패럴랙스 translate3d 담당
+               내부 img.interactive → hover/click scale 담당
+        → 두 transform이 서로 간섭하지 않도록 분리
+      -->
+
+      <!-- 레이어 2: 인물 | speed 0.02 (패럴랙스 가장 약함) -->
+      <div class="layer-wrapper parallax-layer" id="layer-person" data-speed="0.02">
+        <img src="images/person.png"
+             class="layer-img interactive"
+             data-modal="person"
+             alt="인물"
+             draggable="false">
+      </div>
+
+      <!-- 레이어 3: 꽃 | speed 0.04 -->
+      <div class="layer-wrapper parallax-layer" id="layer-flower" data-speed="0.04">
+        <img src="images/flower.png"
+             class="layer-img interactive"
+             data-modal="flower"
+             alt="꽃"
+             draggable="false">
+      </div>
+
+      <!-- 레이어 4: 개구리 | speed 0.07 -->
+      <div class="layer-wrapper parallax-layer" id="layer-frog" data-speed="0.07">
+        <img src="images/frog.png"
+             class="layer-img interactive"
+             data-modal="frog"
+             alt="개구리"
+             draggable="false">
+      </div>
+
+      <!-- 레이어 5: 립스틱 | speed 0.10 -->
+      <div class="layer-wrapper parallax-layer" id="layer-lipstick" data-speed="0.10">
+        <img src="images/lipstick.png"
+             class="layer-img interactive"
+             data-modal="lipstick"
+             alt="립스틱"
+             draggable="false">
+      </div>
+
+      <!-- 레이어 6: 이어폰 | speed 0.14 (패럴랙스 가장 강함) -->
+      <div class="layer-wrapper parallax-layer" id="layer-earphone" data-speed="0.14">
+        <img src="images/earphone.png"
+             class="layer-img interactive"
+             data-modal="earphone"
+             alt="이어폰"
+             draggable="false">
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 모달 패널은 JS(openModal)가 동적으로 생성해 body에 추가합니다 -->
+
+  <script src="script.js"></script>
+</body>
+</html>
