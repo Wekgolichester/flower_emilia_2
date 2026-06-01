@@ -54,6 +54,30 @@ const MEME_IMAGES = [
 ];
 let memeIndex = 0;
 
+// ── floating idle 파라미터 ────────────────────────────────────
+//  각 값을 바꾸면 해당 오브젝트의 떠다니는 느낌이 달라짐
+//  ampX/Y  : 진폭 (px) — 클수록 많이 움직임
+//  periodX/Y : 한 사이클 시간 (초) — 클수록 느리게 출렁임
+//  phaseX/Y  : 시작 위상 — 오브젝트끼리 동기화 방지
+const FLOAT_PARAMS = {
+  flower: {
+    ampX: 8,  periodX: 4.5, phaseX: 0.0,
+    ampY: 11, periodY: 3.8, phaseY: 1.2,
+  },
+  frog: {
+    ampX: 7,  periodX: 5.2, phaseX: 2.1,
+    ampY: 10, periodY: 4.0, phaseY: 0.5,
+  },
+  lipstick: {
+    ampX: 10, periodX: 5.5, phaseX: 3.4,
+    ampY: 13, periodY: 4.3, phaseY: 2.7,
+  },
+  earphone: {
+    ampX: 16, periodX: 6.0, phaseX: 1.8,
+    ampY: 22, periodY: 4.7, phaseY: 0.9,
+  },
+};
+
 // ================================================================
 //  뷰포트 스케일 조정
 // ================================================================
@@ -76,14 +100,30 @@ function lerp(current, target, factor) {
 // ================================================================
 //  패럴랙스 애니메이션 루프
 // ================================================================
-function updateParallax() {
+function updateParallax(timestamp) {
+  const t = timestamp / 1000; // ms → 초
+
   currentX = lerp(currentX, targetX, LERP_FACTOR);
   currentY = lerp(currentY, targetY, LERP_FACTOR);
+
   parallaxLayers.forEach((layer) => {
     const speed = parseFloat(layer.dataset.speed);
+
+    // 패럴랙스 오프셋
+    const px = currentX * speed;
+    const py = currentY * speed;
+
+    // floating 오프셋 (FLOAT_PARAMS가 있는 레이어만 적용)
+    // 계산식: amp * sin(2π * t / period + phase)
+    const layerId = layer.id.replace('layer-', ''); // 예: 'layer-flower' → 'flower'
+    const fp = FLOAT_PARAMS[layerId];
+    const fx = fp ? fp.ampX * Math.sin(2 * Math.PI * t / fp.periodX + fp.phaseX) : 0;
+    const fy = fp ? fp.ampY * Math.sin(2 * Math.PI * t / fp.periodY + fp.phaseY) : 0;
+
     layer.style.transform =
-      `translate3d(${currentX * speed}px, ${currentY * speed}px, 0)`;
+      `translate3d(${px + fx}px, ${py + fy}px, 0)`;
   });
+
   requestAnimationFrame(updateParallax);
 }
 
